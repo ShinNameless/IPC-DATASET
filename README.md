@@ -12,7 +12,7 @@
 | Name | GitHub username |
 | --- | --- |
 | Retuya, Tim Vincent L. | [ShinNameless](https://github.com/ShinNameless) |
-| Parilla, Algian | [VegetableShrek](https://github.com/VegetableShrek) |
+| Parilla, Al Gian | [VegetableShrek](https://github.com/VegetableShrek) |
 | Abelo, Chryzyne Jilz | [ZYNE31](https://github.com/ZYNE31) |
 | Lavador, Lex Leynard | [Revenno](https://github.com/Revenno) |
 
@@ -53,16 +53,17 @@ Network administrators and IT security teams, including campus IT offices that m
 | Year | 2023 (donated to the UCI repository in January 2024) |
 | License | CC BY 4.0 |
 | Size | 123,117 rows; 83 features plus the target column `Attack_type` |
+| Rows after cleaning | 117,922 (5,195 exact duplicate rows removed) |
 | One row represents | One network flow, captured with the Zeek monitoring tool and its Flowmeter plugin |
-| Target column | `Attack_type` (12 traffic types in the file), plus a two-class version (`normal` or `attack`) created by the project |
+| Target column | `Attack_type` (12 traffic types in the file), plus a two-class version (`is_attack`: 1 for attack, 0 for normal) created by the project |
 | Download date | 29 November 2026 |
 
 ### Data Location
 
 - **Original, unedited file:** `data/raw/RT_IOT2022.csv` (approximately 52 MB). The `.csv` extension was added to the downloaded file name.
-- **Cleaned file:** `data/processed/clean.csv.gz`, produced by the project's code.
+- **Cleaned file:** `data/processed/clean.csv.gz` (117,922 rows and 86 columns: the 83 features, `Attack_type`, and two new columns, `is_attack` and `attack_group`). It is created by notebook 01.
 
-The file includes an unnamed first column containing row numbers. It is not a feature, so load the data with `index_col=0`:
+The raw file includes an unnamed first column containing row numbers. It is not a feature, so load the data with `index_col=0`:
 
 ```python
 import pandas as pd
@@ -75,25 +76,25 @@ print(df.shape)  # (123117, 84)
 
 Counts checked on 29 November 2026:
 
-| Group | Traffic type | Flows |
-| --- | --- | ---: |
-| Attack | DOS_SYN_Hping | 94,659 |
-| Attack | ARP_poisioning | 7,750 |
-| Attack | NMAP_UDP_SCAN | 2,590 |
-| Attack | NMAP_XMAS_TREE_SCAN | 2,010 |
-| Attack | NMAP_OS_DETECTION | 2,000 |
-| Attack | NMAP_TCP_scan | 1,002 |
-| Attack | DDOS_Slowloris | 534 |
-| Attack | Metasploit_Brute_Force_SSH | 37 |
-| Attack | NMAP_FIN_SCAN | 28 |
-| Normal | Thing_Speak | 8,108 |
-| Normal | MQTT_Publish | 4,146 |
-| Normal | Wipro_bulb | 253 |
-|  | **Total** | **123,117** |
+| Group | Traffic type | Flows (raw) | Flows (after cleaning) |
+| --- | --- | ---: | ---: |
+| Attack | DOS_SYN_Hping | 94,659 | 90,089 |
+| Attack | ARP_poisioning | 7,750 | 7,625 |
+| Attack | NMAP_UDP_SCAN | 2,590 | 2,584 |
+| Attack | NMAP_XMAS_TREE_SCAN | 2,010 | 2,010 |
+| Attack | NMAP_OS_DETECTION | 2,000 | 2,000 |
+| Attack | NMAP_TCP_scan | 1,002 | 1,002 |
+| Attack | DDOS_Slowloris | 534 | 533 |
+| Attack | Metasploit_Brute_Force_SSH | 37 | 36 |
+| Attack | NMAP_FIN_SCAN | 28 | 28 |
+| Normal | Thing_Speak | 8,108 | 7,654 |
+| Normal | MQTT_Publish | 4,146 | 4,142 |
+| Normal | Wipro_bulb | 253 | 219 |
+|  | **Total** | **123,117** | **117,922** |
 
-The dataset contains 110,610 attack flows (approximately 89.8%) and 12,507 normal flows (approximately 10.2%). A baseline that always predicts `attack` would therefore achieve approximately 89.8% accuracy, so the project also reports precision, recall, and F1-score.
+The dataset contains 110,610 attack flows (approximately 89.8%) and 12,507 normal flows (approximately 10.2%) before cleaning, and the split stays at approximately 89.8% and 10.2% after cleaning. A baseline that always predicts `attack` would therefore achieve approximately 89.8% accuracy, so the project also reports precision, recall, and F1-score.
 
-Two attack types have fewer than 40 flows and are grouped into `other attacks` for the multi-class analysis.
+Two attack types have fewer than 40 flows and are grouped into `Other_attack` for the multi-class analysis.
 
 ### Citation
 
@@ -151,22 +152,22 @@ python -m pip install -r requirements.txt
 1. The data is already in `data/raw/RT_IOT2022.csv`. If it is missing, download it from the [UCI dataset page](https://archive.ics.uci.edu/dataset/942/rt-iot2022) and save it at that location.
 2. Open `notebooks/01_cleaning_and_exploration.ipynb` in VS Code.
 3. Select **Python Environments** under **Select Kernel**, then choose the `.venv` environment.
-4. Run all cells in notebook 01. It checks and cleans the data, creates exploration charts, and saves `data/processed/clean.csv.gz`.
+4. Run all cells in notebook 01. It checks and cleans the data (117,922 rows remain), creates exploration charts in `figures/`, and saves `data/processed/clean.csv.gz`.
 5. Open `notebooks/02_analysis_and_model.ipynb` and run all cells. It performs statistical tests, trains and evaluates the models, and saves results and charts to `figures/`.
 
 All randomness uses `random_state=42`, so a fresh run should produce the same results.
 
 ## 6. Methods in Brief
 
-> **Project status:** This section describes the planned analysis and will be updated as the analysis is completed.
+> **Project status:** Cleaning and exploration are finished (notebook 01). The statistical tests and models are still planned and will be updated when notebook 02 is done.
 
 ### Cleaning
 
-Check the dataset size, column types, missing values, duplicates, and class counts. Recode `Attack_type` into a normal-versus-attack column and group attack types with very few flows for the multi-class analysis. Document every change and its reason in notebook 01.
+Checked the size, column types, missing values, duplicates, and class counts. No values were missing. Removed 5,195 exact duplicate rows (4.2%), 88% of them from the SYN flood attack, which repeats identical packets. They were removed so the same row cannot appear in both the training and test sets. Kept `service = "-"` as its own category, because it means no service was identified. Created `is_attack` from `Attack_type` and grouped the two attack types with fewer than 100 flows (`Metasploit_Brute_Force_SSH` and `NMAP_FIN_SCAN`) as `Other_attack` for the multi-class analysis. Every step is documented in the cleaning log in notebook 01.
 
 ### Outliers
 
-Identify outliers with box plots and the interquartile range rule on a logarithmic scale. Retain real extreme flows because they can be typical of attack traffic, and explain them. Correct or remove impossible values.
+Checked `flow_duration` with the interquartile range rule on a log scale. It flagged 18,783 flows (15.9%), but 11,927 of them are normal traffic, which is 99.3% of all normal flows. Most attack flows are extremely short, so the rule treats longer flows as extreme. All values are valid (the minimum is 0 and none are negative), and long flows are natural for IoT devices that keep connections open. All flows were kept, because removing them would delete almost the whole normal class.
 
 ### Statistical Tests
 
@@ -186,17 +187,20 @@ Report accuracy, precision, recall, F1-score, and a confusion matrix for the mul
 ### Leakage and Overfitting
 
 - Drop the unnamed row-number column.
+- Remove duplicate rows before splitting the data.
 - Train and evaluate models with and without port columns, because ports may identify an attack tool instead of the attack behavior.
 - Fit encoders and scalers on training data only.
 - Limit tree depth and use cross-validation.
 
-## 7. Key Findings (Not yet done placeholder only)
+## 7. Key Findings
 
-> **Pending analysis:** Complete this section after the analysis is finished.
+### Findings So Far (Cleaning Stage)
 
-1. [Finding 1 with the main number]
-2. [Finding 2 with the main number]
-3. [Finding 3 with the main number]
+1. About 4.2% of the rows were exact duplicates, mostly from the SYN flood attack.
+2. Attack flows make up about 89.8% of the data, so a baseline that always predicts `attack` scores about 89.8% accuracy.
+3. Normal flows last much longer than attack flows (median about 0.89 seconds for normal traffic, compared with almost 0 for attacks), so duration separates the two groups very strongly.
+
+> **Pending analysis:** Add the findings from the charts, the statistical tests, and the models after the analysis is finished.
 
 | Model | [Score, for example attack F1-score] |
 | --- | ---: |
@@ -208,7 +212,9 @@ Report accuracy, precision, recall, F1-score, and a confusion matrix for the mul
 
 - The attacks were simulated in a controlled testbed, and the data comes from a single testbed, so the results may not generalize to other networks.
 - Published reviews warn that very high accuracy on intrusion datasets can reflect class imbalance, repetitive attack patterns, and dataset-specific artifacts rather than real detection ability ([Reddy & Kumar, 2026](https://doi.org/10.3389/fdata.2026.1878260)).
-- The classes are heavily imbalanced (one attack type represents 77% of all rows), and two attack types have fewer than 40 flows.
+- The classes are heavily imbalanced (one attack type represents about 76% of all rows after cleaning), and two attack types have fewer than 40 flows.
+- Removing duplicates may discard some real repeated packets from attacks. They were removed to keep the training and test sets separate, which slightly shrinks the SYN flood class.
+- Flow duration separates normal and attack traffic so strongly that a high model score may reflect how this testbed generated its attacks, not how real attacks behave.
 - Flows from the same session are not fully independent, and no session identifier is available, so the split cannot separate sessions.
 - Correlation is not causation. For example, a high packet rate is associated with a flooding attack, but it does not by itself prove that an attack occurred.
 
@@ -216,9 +222,7 @@ Report accuracy, precision, recall, F1-score, and a confusion matrix for the mul
 
 As required by the course, this project documents the use of AI tools and outside code.
 
-**Suggested disclosure:** "We used Claude (Anthropic) to help find candidate datasets, draft the project proposal and this README, and explain Python, Git, and VS Code setup. Our team wrote and checked the analysis code and interpretations, and every member can explain each step."
-
-Replace the suggested text with the group's accurate disclosure before submission.
+We used Claude (Anthropic) to help find candidate datasets, draft the project proposal and this README, explain Python, Git, and VS Code setup, and provide starter code for the cleaning, outlier checks, and exploration charts, which we ran, checked, and adapted. We will update this section if we use AI tools or outside code in later steps. Every team member is responsible for understanding and being able to explain each step.
 
 ## 10. References
 
