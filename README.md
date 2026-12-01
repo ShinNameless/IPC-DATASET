@@ -5,7 +5,7 @@
 > **Final Project: From Question to Insight**  
 > **Course:** CPE IPC 311 - Introduction to Data Analytics  
 > **Institution:** Cebu Technological University - Danao Campus, BSCpE 3-DAY  
-> **Instructor:** [Instructor's Name]
+> **Instructor:** Engr. Maxine Rae Tayros
 
 ## Team
 
