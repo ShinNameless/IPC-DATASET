@@ -113,7 +113,13 @@ IPC-DATASET/
 |-- notebooks/
 |   |-- 01_cleaning_and_exploration.ipynb
 |   `-- 02_analysis_and_model.ipynb
-`-- figures/                 # Saved charts
+`-- figures/                 # Saved charts (created by the notebooks)
+    |-- 01_class_counts.png
+    |-- 02_duration_by_group.png
+    |-- 03_protocol_share.png
+    |-- 04_packet_rate_by_group.png
+    |-- 05_packet_rate_by_type.png
+    `-- 06_correlation_heatmap.png
 ```
 
 ## 4. Setup
@@ -159,7 +165,7 @@ All randomness uses `random_state=42`, so a fresh run should produce the same re
 
 ## 6. Methods in Brief
 
-> **Project status:** Cleaning and exploration are finished (notebook 01). The statistical tests and models are still planned and will be updated when notebook 02 is done.
+> **Project status:** Cleaning and exploration are finished (notebook 01, with six charts saved in `figures/`). The statistical tests and models are still planned and will be updated when notebook 02 is done.
 
 ### Cleaning
 
@@ -194,13 +200,27 @@ Report accuracy, precision, recall, F1-score, and a confusion matrix for the mul
 
 ## 7. Key Findings
 
-### Findings So Far (Cleaning Stage)
+### Findings So Far (Cleaning and Exploration)
 
-1. About 4.2% of the rows were exact duplicates, mostly from the SYN flood attack.
-2. Attack flows make up about 89.8% of the data, so a baseline that always predicts `attack` scores about 89.8% accuracy.
-3. Normal flows last much longer than attack flows (median about 0.89 seconds for normal traffic, compared with almost 0 for attacks), so duration separates the two groups very strongly.
+1. **Duplicates.** About 4.2% of the rows (5,195) were exact duplicates, and 88% of them came from the SYN flood attack.
+2. **Class imbalance.** Attack flows make up about 89.8% of the data (105,907 attack flows and 12,015 normal flows after cleaning). A baseline that always predicts `attack` scores about 89.8% accuracy, so accuracy alone is misleading. `DOS_SYN_Hping` alone is about 76% of all rows.
+3. **Normal flows last longer than attack flows.** The median duration is 0.89 seconds for normal traffic and about 0 seconds for attacks. 14.3% of attack flows have a duration of exactly 0, compared with 0.7% of normal flows.
+4. **Attack flows send packets much faster.** The median is about 493,000 packets per second for attacks and about 16 for normal traffic, roughly 31,000 times faster.
+5. **Protocol mix differs.** Attack flows are 92.2% TCP and 7.8% UDP. Normal flows are 65.8% TCP and 34.0% UDP. This looks related to the label and will be tested with a chi-square test. ICMP has only 34 flows in total (9 attack, 25 normal), so it needs careful handling in the test.
+6. **Some attacks look like normal traffic.** The fast attacks (SYN flood and the Nmap TCP, OS detection, and XMAS scans) have median packet rates of about 289,000 to 524,000 per second. The slow ones (`NMAP_UDP_SCAN` about 0, `DDOS_Slowloris` about 0.6, `ARP_poisioning` about 8.5, and `Other_attack` about 10.7) are in the same range as normal traffic (0.3 to 25). We expect these to be the hardest to detect, and notebook 02 will check this with per-class recall.
+7. **Feature relationships.** Spearman correlations with the attack label are +0.36 for packet rate and +0.31 for payload bytes per second, and -0.77 for total forward packets, -0.60 for total backward packets, and -0.50 for flow duration. These are associations, not causes.
 
-> **Pending analysis:** Add the findings from the charts, the statistical tests, and the models after the analysis is finished.
+The summary statistics are heavily skewed (the means are far above the medians), so the analysis uses medians, log scales, and rank-based tests instead of t-tests.
+
+### Charts
+
+| | |
+| --- | --- |
+| ![Flows per traffic type](figures/01_class_counts.png) | ![Flow duration](figures/02_duration_by_group.png) |
+| ![Protocol share](figures/03_protocol_share.png) | ![Packet rate by group](figures/04_packet_rate_by_group.png) |
+| ![Packet rate by type](figures/05_packet_rate_by_type.png) | ![Correlation heatmap](figures/06_correlation_heatmap.png) |
+
+> **Pending analysis:** Add the results of the statistical tests and the models after notebook 02 is finished.
 
 | Model | [Score, for example attack F1-score] |
 | --- | ---: |
