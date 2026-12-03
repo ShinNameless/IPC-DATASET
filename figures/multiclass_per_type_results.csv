@@ -1,0 +1,12 @@
+,precision,recall,f1-score,support
+Other_attack,1.0,0.769,0.87,13
+Wipro_bulb,1.0,0.932,0.965,44
+DDOS_Slowloris,0.936,0.953,0.944,107
+NMAP_UDP_SCAN,0.983,0.979,0.981,517
+Thing_Speak,0.989,0.988,0.989,1531
+ARP_poisioning,0.987,0.993,0.99,1525
+NMAP_XMAS_TREE_SCAN,1.0,0.998,0.999,402
+MQTT_Publish,1.0,0.999,0.999,828
+NMAP_OS_DETECTION,1.0,1.0,1.0,400
+NMAP_TCP_scan,1.0,1.0,1.0,200
+DOS_SYN_Hping,1.0,1.0,1.0,18018

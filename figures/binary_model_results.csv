@@ -1,0 +1,7 @@
+features,model,train_acc,test_acc,attack_precision,attack_recall,attack_F1,normal_recall,normal_F1
+with ports,Baseline (always attack),0.8981,0.8981,0.8981,1.0,0.9463,0.0,0.0
+with ports,Logistic regression,0.9959,0.9953,0.9979,0.9968,0.9974,0.9817,0.977
+with ports,Decision tree (depth 8),0.9988,0.9974,0.9983,0.9988,0.9985,0.9846,0.9871
+no ports,Baseline (always attack),0.8981,0.8981,0.8981,1.0,0.9463,0.0,0.0
+no ports,Logistic regression,0.9959,0.9954,0.9981,0.9967,0.9974,0.9834,0.9775
+no ports,Decision tree (depth 8),0.9986,0.9974,0.9978,0.9993,0.9985,0.9804,0.987
