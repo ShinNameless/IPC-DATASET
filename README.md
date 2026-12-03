@@ -119,7 +119,14 @@ IPC-DATASET/
     |-- 03_protocol_share.png
     |-- 04_packet_rate_by_group.png
     |-- 05_packet_rate_by_type.png
-    `-- 06_correlation_heatmap.png
+    |-- 06_correlation_heatmap.png
+    |-- 07_tree_depth_cv.png
+    |-- 08_binary_model_comparison.png
+    |-- 09_confusion_binary.png
+    |-- 10_tree_feature_importance.png
+    |-- 11_confusion_multiclass.png
+    |-- binary_model_results.csv
+    `-- multiclass_per_type_results.csv
 ```
 
 ## 4. Setup
@@ -165,7 +172,7 @@ All randomness uses `random_state=42`, so a fresh run should produce the same re
 
 ## 6. Methods in Brief
 
-> **Project status:** Cleaning and exploration are finished (notebook 01, with six charts saved in `figures/`). The statistical tests and models are still planned and will be updated when notebook 02 is done.
+> **Project status:** Cleaning, exploration, statistical tests, and models are finished (notebooks 01 and 02). Charts and results tables are saved in `figures/`.
 
 ### Cleaning
 
@@ -177,26 +184,24 @@ Checked `flow_duration` with the interquartile range rule on a log scale. It fla
 
 ### Statistical Tests
 
-Use a chi-square test of independence between protocol and the normal-versus-attack label, with Cramer's V as the effect size. Use the Mann-Whitney U test to compare flow duration and packet rates. Check assumptions in the notebook.
+- **Chi-square test of independence** between protocol and the normal-versus-attack label, with Cramer's V as the effect size. ICMP has only 34 flows and one expected count below 5, so it was left out and the test used TCP and UDP only. A 95% confidence interval was calculated for the difference in TCP share.
+- **Mann-Whitney U test** to compare flow duration, packet rate, and payload rate between normal and attack flows, with the rank-biserial correlation as the effect size. A t-test was not used because these features are extremely skewed.
 
 ### Prediction Models
 
-Train the following using a stratified train-test split:
+All models used an 80/20 stratified train-test split with `random_state=42`.
 
-- A baseline that always predicts the most common class
-- Logistic regression
-- A decision tree
-- A random forest, if time permits
-
-Report accuracy, precision, recall, F1-score, and a confusion matrix for the multi-class task.
+- **Binary task (`is_attack`):** a baseline that always predicts `attack`, logistic regression (log-transformed and scaled inside a pipeline), and a decision tree. The tree depth (8) was chosen with 5-fold cross-validation on the training data only.
+- **Multi-class task (`attack_group`, 11 classes):** a baseline that always predicts the biggest class, a decision tree, and a random forest. Per-type precision and recall are reported.
 
 ### Leakage and Overfitting
 
-- Drop the unnamed row-number column.
-- Remove duplicate rows before splitting the data.
-- Train and evaluate models with and without port columns, because ports may identify an attack tool instead of the attack behavior.
-- Fit encoders and scalers on training data only.
-- Limit tree depth and use cross-validation.
+- Dropped the unnamed row-number column and the label columns (`Attack_type`, `attack_group`, `is_attack`) from the features.
+- Removed duplicate rows before splitting the data.
+- Trained and evaluated models with and without port columns, because ports may identify an attack tool instead of the attack behavior.
+- Fit encoders and scalers on training data only (inside a pipeline).
+- Limited tree depth, used cross-validation, and compared training, cross-validation, and test scores.
+- Ran a robustness check after removing the most important feature (`flow_iat.min`).
 
 ## 7. Key Findings
 
@@ -206,8 +211,8 @@ Report accuracy, precision, recall, F1-score, and a confusion matrix for the mul
 2. **Class imbalance.** Attack flows make up about 89.8% of the data (105,907 attack flows and 12,015 normal flows after cleaning). A baseline that always predicts `attack` scores about 89.8% accuracy, so accuracy alone is misleading. `DOS_SYN_Hping` alone is about 76% of all rows.
 3. **Normal flows last longer than attack flows.** The median duration is 0.89 seconds for normal traffic and about 0 seconds for attacks. 14.3% of attack flows have a duration of exactly 0, compared with 0.7% of normal flows.
 4. **Attack flows send packets much faster.** The median is about 493,000 packets per second for attacks and about 16 for normal traffic, roughly 31,000 times faster.
-5. **Protocol mix differs.** Attack flows are 92.2% TCP and 7.8% UDP. Normal flows are 65.8% TCP and 34.0% UDP. This looks related to the label and will be tested with a chi-square test. ICMP has only 34 flows in total (9 attack, 25 normal), so it needs careful handling in the test.
-6. **Some attacks look like normal traffic.** The fast attacks (SYN flood and the Nmap TCP, OS detection, and XMAS scans) have median packet rates of about 289,000 to 524,000 per second. The slow ones (`NMAP_UDP_SCAN` about 0, `DDOS_Slowloris` about 0.6, `ARP_poisioning` about 8.5, and `Other_attack` about 10.7) are in the same range as normal traffic (0.3 to 25). We expect these to be the hardest to detect, and notebook 02 will check this with per-class recall.
+5. **Protocol mix differs.** Attack flows are 92.2% TCP and 7.8% UDP. Normal flows are 65.8% TCP and 34.0% UDP. This looks related to the label, and the chi-square test below confirms it. ICMP has only 34 flows in total (9 attack, 25 normal), so it needs careful handling in the test.
+6. **Some attacks look like normal traffic.** The fast attacks (SYN flood and the Nmap TCP, OS detection, and XMAS scans) have median packet rates of about 289,000 to 524,000 per second. The slow ones (`NMAP_UDP_SCAN` about 0, `DDOS_Slowloris` about 0.6, `ARP_poisioning` about 8.5, and `Other_attack` about 10.7) are in the same range as normal traffic (0.3 to 25). We expected these to be the hardest to detect. Notebook 02 shows this is only partly true (see the results below).
 7. **Feature relationships.** Spearman correlations with the attack label are +0.36 for packet rate and +0.31 for payload bytes per second, and -0.77 for total forward packets, -0.60 for total backward packets, and -0.50 for flow duration. These are associations, not causes.
 
 The summary statistics are heavily skewed (the means are far above the medians), so the analysis uses medians, log scales, and rank-based tests instead of t-tests.
@@ -220,13 +225,54 @@ The summary statistics are heavily skewed (the means are far above the medians),
 | ![Protocol share](figures/03_protocol_share.png) | ![Packet rate by group](figures/04_packet_rate_by_group.png) |
 | ![Packet rate by type](figures/05_packet_rate_by_type.png) | ![Correlation heatmap](figures/06_correlation_heatmap.png) |
 
-> **Pending analysis:** Add the results of the statistical tests and the models after notebook 02 is finished.
+### Results (Notebook 02)
 
-| Model | [Score, for example attack F1-score] |
-| --- | ---: |
-| Baseline | [value] |
-| Logistic regression | [value] |
-| Decision tree | [value] |
+#### Statistical tests
+
+| Test | Question | Result |
+| --- | --- | --- |
+| Chi-square (TCP vs UDP) | Is protocol associated with the label? | chi-square = 8,001, 1 df, p < 0.001, Cramer's V = 0.26 (small to moderate). Attack flows are 92.2% TCP vs 65.9% for normal flows. The difference is 26.3 percentage points (95% CI 25.5 to 27.2). |
+| Mann-Whitney U: flow duration | Do durations differ? | p < 0.001, r = -0.95. Attack flows are almost always shorter. |
+| Mann-Whitney U: packets per second | Do packet rates differ? | p < 0.001, r = +0.68. Attack flows send packets faster (median 493,448 vs 15.8). |
+| Mann-Whitney U: payload bytes per second | Do payload rates differ? | p < 0.001, r = +0.59. |
+
+The p-values are so small that they print as 0, so the effect sizes carry the meaning. These are associations, not causes.
+
+#### Binary models (normal vs attack, test set of 23,585 flows, no port columns)
+
+| Model | Test accuracy | Attack F1 | Normal F1 | Normal recall |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline (always attack) | 0.898 | 0.946 | 0.000 | 0.000 |
+| Logistic regression | 0.995 | 0.997 | 0.977 | 0.984 |
+| Decision tree (depth 8) | 0.997 | 0.999 | 0.987 | 0.980 |
+
+- The baseline looks good on accuracy but never finds a normal flow, so the normal-class scores matter more.
+- Results with port columns are almost identical, so the models are not just recognizing attack tools by their ports.
+- Overfitting is small: the tree scores 99.86% on training data, 99.77% in cross-validation, and 99.74% on the test set.
+- The tree wrongly labeled 47 of 2,403 normal flows as attacks and missed 15 of 21,182 attack flows.
+- One feature, `flow_iat.min`, carries about 93% of the tree's importance. Removing it does not hurt the score (99.79% accuracy), so other features carry the same information.
+
+#### Multi-class models (11 traffic types, no port columns)
+
+| Model | Test accuracy | Macro F1 |
+| --- | ---: | ---: |
+| Baseline (biggest class) | 0.764 | 0.079 |
+| Decision tree (depth 8) | 0.996 | 0.962 |
+| Random forest | 0.998 | 0.976 |
+
+Hardest types for the random forest (recall, number of test flows): `Other_attack` 0.77 (13), `Wipro_bulb` 0.93 (44), `DDOS_Slowloris` 0.95 (107), `NMAP_UDP_SCAN` 0.98 (517). Every other type is at 0.99 or higher. Our exploration suggested the slow attacks would be hardest, but this is only partly true: Slowloris and `Other_attack` are hard, while `ARP_poisioning` (0.99) is detected well. The weakest classes are also the ones with the fewest flows, so small sample size matters as much as attack behavior. The `Other_attack` result is unreliable because it has only 13 test flows.
+
+#### Charts
+
+| | |
+| --- | --- |
+| ![Tree depth](figures/07_tree_depth_cv.png) | ![Binary model comparison](figures/08_binary_model_comparison.png) |
+| ![Binary confusion matrix](figures/09_confusion_binary.png) | ![Feature importance](figures/10_tree_feature_importance.png) |
+| ![Multi-class confusion matrix](figures/11_confusion_multiclass.png) | |
+
+### Recommendation
+
+For this testbed, a small decision tree can separate normal and attack IoT traffic very well, and simple timing and rate features are enough. A campus IT team should treat this as a starting point, not as proof of real-world detection. Before using such a model, test it on traffic from its own network, and watch the rare attack types and the smaller normal device classes, where it is least reliable.
 
 ## 8. Limitations
 
@@ -236,13 +282,15 @@ The summary statistics are heavily skewed (the means are far above the medians),
 - Removing duplicates may discard some real repeated packets from attacks. They were removed to keep the training and test sets separate, which slightly shrinks the SYN flood class.
 - Flow duration separates normal and attack traffic so strongly that a high model score may reflect how this testbed generated its attacks, not how real attacks behave.
 - Flows from the same session are not fully independent, and no session identifier is available, so the split cannot separate sessions.
+- The model scores are very high (about 99.7% accuracy). Given the single testbed and repetitive attack traffic, real networks would likely give lower scores.
+- Some classes are tiny. `Other_attack` has only 13 test flows, so its per-type results are unreliable.
 - Correlation is not causation. For example, a high packet rate is associated with a flooding attack, but it does not by itself prove that an attack occurred.
 
 ## 9. Use of AI Tools and Outside Code
 
 As required by the course, this project documents the use of AI tools and outside code.
 
-We used Claude (Anthropic) to help find candidate datasets, draft the project proposal and this README, explain Python, Git, and VS Code setup, and provide starter code for the cleaning, outlier checks, and exploration charts, which we ran, checked, and adapted. We will update this section if we use AI tools or outside code in later steps. Every team member is responsible for understanding and being able to explain each step.
+We used Claude (Anthropic) to help find candidate datasets, draft the project proposal and this README, explain Python, Git, and VS Code setup, and provide starter code for the cleaning, outlier checks, exploration charts, statistical tests, and models in notebook 02, which we ran, checked, and adapted. We will update this section if we use AI tools or outside code in later steps. Every team member is responsible for understanding and being able to explain each step.
 
 ## 10. References
 
