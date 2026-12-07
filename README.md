@@ -2,7 +2,7 @@
 
 **RT-IoT2022 Dataset Analysis**
 
-> **Final Project: From Question to Insight**  
+> **Final Project**  
 > **Course:** CPE IPC 311 - Introduction to Data Analytics  
 > **Institution:** Cebu Technological University - Danao Campus, BSCpE 3-DAY  
 > **Instructor:** Engr. Maxine Rae Tayros
